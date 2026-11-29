@@ -29,6 +29,18 @@ public class GooglePlacesController {
     public ResponseEntity<GooglePlaces> searchOrFetchPlace(
             @RequestParam("city") String city,
             @RequestParam(value = "userId", required = false) String userId) {
+        return search(city, userId, true);
+    }
+
+    @GetMapping(value = "/search", params = "includePhoto=false")
+    public ResponseEntity<GooglePlaces> searchWithoutPhoto(
+            @RequestParam("city") String city,
+            @RequestParam(value = "userId", required = false) String userId) {
+        return search(city, userId, false);
+    }
+
+    private ResponseEntity<GooglePlaces> search(
+            String city, String userId, boolean includePhoto) {
         // Spring has already decoded query parameters. Preserve literal '+' and '%'.
         String normalizedCity = CityCacheService.normalizeCity(city);
         if (userId != null) {
@@ -37,7 +49,9 @@ public class GooglePlacesController {
 
         GooglePlaces place;
         try {
-            place = googlePlacesService.searchPlaceByCity(normalizedCity);
+            place = includePhoto
+                    ? googlePlacesService.searchPlaceByCity(normalizedCity)
+                    : googlePlacesService.searchPlaceByCity(normalizedCity, false);
         } catch (Exception e) {
             logger.warn("Place search unavailable ({})", e.getClass().getSimpleName());
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();

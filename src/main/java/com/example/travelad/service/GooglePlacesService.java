@@ -60,10 +60,15 @@ public class GooglePlacesService {
     }
 
     public GooglePlaces searchPlaceByCity(String city) {
+        return searchPlaceByCity(city, true);
+    }
+
+    public GooglePlaces searchPlaceByCity(String city, boolean includePhoto) {
         GooglePlaces place = findPlaceByCity(city);
 
-        if (usable(place)) {
-            loadDisplayDetails(place);
+        if (usable(place) && (includePhoto || place.getCountry() == null
+                || place.getCountry().isBlank())) {
+            loadDisplayDetails(place, includePhoto);
         }
 
         return place;
@@ -189,14 +194,22 @@ public class GooglePlacesService {
         return place;
     }
 
-    private void loadDisplayDetails(GooglePlaces place) {
+    public void loadPhoto(GooglePlaces place) {
+        if (usable(place)) {
+            loadDisplayDetails(place, true);
+        }
+    }
+
+    private void loadDisplayDetails(GooglePlaces place, boolean includePhoto) {
         try {
             JsonNode response = http.getForObject(
                     url(
                             "details/json",
                             Map.of(
                                     "place_id", place.getPlaceId(),
-                                    "fields", "name,formatted_address,photos"
+                                    "fields", includePhoto
+                                            ? "name,formatted_address,photos"
+                                            : "name,formatted_address"
                             )
                     ),
                     JsonNode.class
@@ -216,6 +229,10 @@ public class GooglePlacesService {
             if (!address.isBlank()) {
                 place.setAddress(address);
                 place.setCountry(country(address));
+            }
+
+            if (!includePhoto) {
+                return;
             }
 
             JsonNode photo = result.path("photos").path(0);

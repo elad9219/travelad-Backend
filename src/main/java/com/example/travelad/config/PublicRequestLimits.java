@@ -20,10 +20,16 @@ public class PublicRequestLimits implements WebMvcConfigurer {
         // The hotel list can also call Google Places to resolve a city.
         registry.addInterceptor(new RequestGate(20, 1, 8, true, System::nanoTime))
                 .addPathPatterns("/api/places/search", "/hotels/by-city-name");
+
+        registry.addInterceptor(new RequestGate(12, 2, 4, true, System::nanoTime))
+                .addPathPatterns("/api/places/photo");
+
         registry.addInterceptor(new RequestGate(16, 1, 6, true, System::nanoTime))
                 .addPathPatterns("/weather");
+
         registry.addInterceptor(new RequestGate(8, 2, 3, true, System::nanoTime))
                 .addPathPatterns("/api/geoapify/places");
+
         registry.addInterceptor(new RequestGate(16, 1, 4, false, System::nanoTime))
                 .addPathPatterns("/cache/cities", "/api/places/cache/cities");
     }
