@@ -22,6 +22,15 @@ public class ApiAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorDetail> handleResponseStatus(ResponseStatusException ex) {
         HttpStatusCode status = ex.getStatusCode();
+
+        if (status.value() == 400
+                && "Origin and destination must differ".equals(ex.getReason())) {
+            return ResponseEntity.badRequest().body(new ErrorDetail(
+                    "Bad Request",
+                    "Origin and destination must differ"
+            ));
+        }
+
         return ResponseEntity.status(status).body(errorBody(status));
     }
 
@@ -34,6 +43,7 @@ public class ApiAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ExternalApiException.class)
     public ResponseEntity<ErrorDetail> handleExternalApi(ExternalApiException ex) {
         log.warn("External API failure ({})", ex.getClass().getSimpleName());
+
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(errorBody(HttpStatus.BAD_GATEWAY));
     }
@@ -41,6 +51,7 @@ public class ApiAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDetail> handleGeneralError(Exception ex) {
         log.error("Unhandled API exception ({})", ex.getClass().getName());
+
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(errorBody(HttpStatus.INTERNAL_SERVER_ERROR));
     }
@@ -52,6 +63,7 @@ public class ApiAdvice extends ResponseEntityExceptionHandler {
             HttpHeaders headers,
             HttpStatusCode status,
             WebRequest request) {
+
         // Preserve Spring's status and headers, such as Allow for HTTP 405.
         return super.handleExceptionInternal(
                 ex,
@@ -68,7 +80,12 @@ public class ApiAdvice extends ResponseEntityExceptionHandler {
                 : "The request could not be processed. Please check your input.";
 
         HttpStatus knownStatus = HttpStatus.resolve(status.value());
-        return new ErrorDetail(knownStatus == null ? "HTTP " + status.value()
-                : knownStatus.getReasonPhrase(), description);
+
+        return new ErrorDetail(
+                knownStatus == null
+                        ? "HTTP " + status.value()
+                        : knownStatus.getReasonPhrase(),
+                description
+        );
     }
 }
