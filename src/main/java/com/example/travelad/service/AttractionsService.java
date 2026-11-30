@@ -277,10 +277,11 @@ public class AttractionsService {
                     .limit(20)
                     .collect(Collectors.toList());
 
+            // A partially enriched selection must not replace a previously
+            // pictured selection, even when some new image lookups succeeded.
             if (!enrichment.complete
-                    && selected.stream().noneMatch(a -> a.getImageUrl() != null)
                     && fallback.stream().anyMatch(a -> a.getImageUrl() != null)) {
-                throw new IllegalStateException("Image enrichment unavailable");
+                throw new IllegalStateException("Incomplete image enrichment");
             }
 
             Set<Long> retained = new HashSet<>();
