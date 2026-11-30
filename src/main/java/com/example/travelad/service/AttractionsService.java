@@ -308,7 +308,8 @@ public class AttractionsService {
 
             candidates.sort(
                     Comparator.comparingDouble((Attraction a) ->
-                                    score(
+                                    selectionScore(
+                                            a,
                                             properties.get(a),
                                             enrichment.sitelinks.getOrDefault(a, 0)
                                     ))
@@ -404,6 +405,25 @@ public class AttractionsService {
 
             throw new IllegalStateException("Attractions temporarily unavailable");
         }
+    }
+
+    static double selectionScore(
+            Attraction attraction,
+            JsonNode props,
+            int sitelinks
+    ) {
+        double base = score(props, sitelinks);
+
+        if (base == 0) {
+            return 0;
+        }
+
+        // Prefer pictured attractions without making images mandatory
+        // or overriding the significance of major landmarks.
+        boolean hasImage = attraction.getImageUrl() != null
+                && !attraction.getImageUrl().isBlank();
+
+        return base + (hasImage ? 25 : 0);
     }
 
     static double score(JsonNode props, int sitelinks) {
