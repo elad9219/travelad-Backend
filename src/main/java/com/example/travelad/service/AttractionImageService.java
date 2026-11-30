@@ -3,7 +3,6 @@ package com.example.travelad.service;
 import com.example.travelad.beans.Attraction;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -17,6 +16,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class AttractionImageService {
+
     private final RestTemplate http;
     private final ObjectMapper json = new ObjectMapper();
 
@@ -29,16 +29,20 @@ public class AttractionImageService {
     }
 
     static RestTemplate client() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory factory =
+                new SimpleClientHttpRequestFactory();
+
         factory.setConnectTimeout(2500);
         factory.setReadTimeout(10000);
 
         RestTemplate client = new RestTemplate(factory);
+
         client.getInterceptors().add((request, body, execution) -> {
             request.getHeaders().set(
                     "User-Agent",
                     "TraveladDemo/3.0 (https://github.com/elad9219/travelad-Backend)"
             );
+
             return execution.execute(request, body);
         });
 
@@ -47,15 +51,24 @@ public class AttractionImageService {
 
     static class Result {
         boolean complete = true;
-        final Map<Attraction, Integer> sitelinks = new IdentityHashMap<>();
+
+        final Map<Attraction, Integer> sitelinks =
+                new IdentityHashMap<>();
     }
 
-    JsonNode get(UriComponentsBuilder request, long deadline) throws Exception {
+    JsonNode get(
+            UriComponentsBuilder request,
+            long deadline
+    ) throws Exception {
         if (System.currentTimeMillis() >= deadline) {
             throw new IllegalStateException("Image lookup budget exhausted");
         }
 
-        String body = http.getForObject(request.build().encode().toUri(), String.class);
+        String body = http.getForObject(
+                request.build().encode().toUri(),
+                String.class
+        );
+
         JsonNode result = json.readTree(body == null ? "{}" : body);
 
         if (result.has("error")) {
@@ -65,18 +78,25 @@ public class AttractionImageService {
         return result;
     }
 
-    // At most 100 places, three title queries, two entity batches and two file batches.
     Result enrich(
             List<Attraction> places,
             Map<Attraction, JsonNode> properties,
             String countryCode
     ) {
         Result result = new Result();
+
         long deadline = System.currentTimeMillis() + 45000;
 
         Map<Attraction, String> ids = new LinkedHashMap<>();
-        Map<Attraction, List<String>> files = new LinkedHashMap<>();
-        Map<Attraction, String> articleTitles = new LinkedHashMap<>();
+
+        Map<Attraction, List<String>> files =
+                new LinkedHashMap<>();
+
+        Map<Attraction, String> articleTitles =
+                new LinkedHashMap<>();
+
+        Map<Attraction, String> articleLanguages =
+                new IdentityHashMap<>();
 
         for (Attraction place : places) {
             String id = reference(properties.get(place), "wikidata");
@@ -88,17 +108,11 @@ public class AttractionImageService {
             files.put(place, new ArrayList<>());
         }
 
-        String local = Map.of(
-                "fr", "fr",
-                "jp", "ja",
-                "it", "it",
-                "de", "de",
-                "es", "es",
-                "pt", "pt",
-                "il", "he"
-        ).get(countryCode);
+        String local = AttractionWikiLanguages.local(countryCode);
 
-        Set<String> languages = new LinkedHashSet<>(Collections.singleton("en"));
+        Set<String> languages =
+                new LinkedHashSet<>(Collections.singleton("en"));
+
         if (local != null) {
             languages.add(local);
         }
@@ -107,12 +121,14 @@ public class AttractionImageService {
             Map<Attraction, String> titles = new LinkedHashMap<>();
 
             for (Attraction place : places) {
-                if (ids.containsKey(place)) {
+                if (ids.containsKey(place)
+                        || !files.get(place).isEmpty()) {
                     continue;
                 }
 
                 JsonNode props = properties.get(place);
                 String wiki = reference(props, "wikipedia");
+
                 String name = "en".equals(language)
                         ? place.getName()
                         : props.path("datasource")
@@ -138,21 +154,28 @@ public class AttractionImageService {
                 try {
                     String batch = String.join(
                             "|",
-                            names.subList(start, Math.min(start + 50, names.size()))
+                            names.subList(
+                                    start,
+                                    Math.min(start + 50, names.size())
+                            )
                     );
 
-                    UriComponentsBuilder request = UriComponentsBuilder
-                            .fromUriString("https://" + language + ".wikipedia.org/w/api.php")
-                            .queryParam("action", "query")
-                            .queryParam("format", "json")
-                            .queryParam("titles", batch)
-                            .queryParam("redirects", 1)
-                            .queryParam("prop", "coordinates|pageprops|pageimages")
-                            .queryParam("colimit", 50)
-                            .queryParam("ppprop", "wikibase_item")
-                            .queryParam("piprop", "name")
-                            .queryParam("pilimit", 50)
-                            .queryParam("pilicense", "free");
+                    UriComponentsBuilder request =
+                            UriComponentsBuilder
+                                    .fromUriString(
+                                            "https://" + language
+                                                    + ".wikipedia.org/w/api.php"
+                                    )
+                                    .queryParam("action", "query")
+                                    .queryParam("format", "json")
+                                    .queryParam("titles", batch)
+                                    .queryParam("redirects", 1)
+                                    .queryParam("prop", "coordinates|pageprops|pageimages")
+                                    .queryParam("colimit", 50)
+                                    .queryParam("ppprop", "wikibase_item")
+                                    .queryParam("piprop", "name")
+                                    .queryParam("pilimit", 50)
+                                    .queryParam("pilicense", "free");
 
                     JsonNode query = get(request, deadline).path("query");
 
@@ -163,31 +186,45 @@ public class AttractionImageService {
                     Map<String, String> redirects = new HashMap<>();
 
                     for (String field : List.of("normalized", "redirects")) {
-                        query.path(field).forEach(link -> redirects.put(
-                                link.path("from").asText(),
-                                link.path("to").asText()
-                        ));
+                        query.path(field).forEach(link ->
+                                redirects.put(
+                                        link.path("from").asText(),
+                                        link.path("to").asText()
+                                )
+                        );
                     }
 
                     for (Map.Entry<Attraction, String> entry : titles.entrySet()) {
                         String title = entry.getValue();
 
-                        for (int step = 0; step < 5 && redirects.containsKey(title); step++) {
+                        for (int step = 0;
+                             step < 5 && redirects.containsKey(title);
+                             step++) {
                             title = redirects.get(title);
                         }
 
                         for (JsonNode page : query.path("pages")) {
                             if (!title.equals(page.path("title").asText())
-                                    || !near(entry.getKey(), page.path("coordinates").path(0), 500)) {
+                                    || !near(
+                                    entry.getKey(),
+                                    page.path("coordinates").path(0),
+                                    500
+                            )) {
                                 continue;
                             }
 
-                            String id = page.path("pageprops").path("wikibase_item").asText();
+                            String id = page.path("pageprops")
+                                    .path("wikibase_item")
+                                    .asText();
+
                             if (id.matches("Q[1-9][0-9]*")) {
                                 ids.put(entry.getKey(), id);
                             }
 
-                            addFile(files.get(entry.getKey()), page.path("pageimage").asText());
+                            addFile(
+                                    files.get(entry.getKey()),
+                                    page.path("pageimage").asText()
+                            );
                         }
                     }
                 } catch (Exception ex) {
@@ -196,22 +233,27 @@ public class AttractionImageService {
             }
         }
 
-        List<String> uniqueIds = new ArrayList<>(new LinkedHashSet<>(ids.values()));
+        List<String> uniqueIds =
+                new ArrayList<>(new LinkedHashSet<>(ids.values()));
 
         for (int start = 0; start < uniqueIds.size(); start += 50) {
             try {
                 String batch = String.join(
                         "|",
-                        uniqueIds.subList(start, Math.min(start + 50, uniqueIds.size()))
+                        uniqueIds.subList(
+                                start,
+                                Math.min(start + 50, uniqueIds.size())
+                        )
                 );
 
-                UriComponentsBuilder request = UriComponentsBuilder
-                        .fromUriString("https://www.wikidata.org/w/api.php")
-                        .queryParam("action", "wbgetentities")
-                        .queryParam("format", "json")
-                        .queryParam("ids", batch)
-                        .queryParam("props", "claims|sitelinks|labels|descriptions")
-                        .queryParam("languages", "en");
+                UriComponentsBuilder request =
+                        UriComponentsBuilder
+                                .fromUriString("https://www.wikidata.org/w/api.php")
+                                .queryParam("action", "wbgetentities")
+                                .queryParam("format", "json")
+                                .queryParam("ids", batch)
+                                .queryParam("props", "claims|sitelinks|labels|descriptions")
+                                .queryParam("languages", "en");
 
                 JsonNode entities = get(request, deadline).path("entities");
 
@@ -221,11 +263,13 @@ public class AttractionImageService {
 
                 for (Map.Entry<Attraction, String> entry : ids.entrySet()) {
                     JsonNode entity = entities.path(entry.getValue());
+
                     if (entity.isMissingNode()) {
                         continue;
                     }
 
                     Attraction place = entry.getKey();
+
                     boolean nearby = false;
 
                     for (JsonNode claim : entity.path("claims").path("P625")) {
@@ -245,7 +289,9 @@ public class AttractionImageService {
                     }
 
                     int count = 0;
-                    Iterator<String> sites = entity.path("sitelinks").fieldNames();
+
+                    Iterator<String> sites =
+                            entity.path("sitelinks").fieldNames();
 
                     while (sites.hasNext()) {
                         String site = sites.next();
@@ -264,14 +310,31 @@ public class AttractionImageService {
                             .path("title")
                             .asText();
 
-                    if (!articleTitle.isEmpty() && !articleTitle.contains("|")) {
+                    String articleLanguage = "en";
+
+                    if (articleTitle.isBlank() && local != null) {
+                        articleTitle = entity.path("sitelinks")
+                                .path(local + "wiki")
+                                .path("title")
+                                .asText();
+
+                        articleLanguage = local;
+                    }
+
+                    if (!articleTitle.isEmpty()
+                            && !articleTitle.contains("|")) {
                         articleTitles.put(place, articleTitle);
+                        articleLanguages.put(place, articleLanguage);
                     }
 
                     List<JsonNode> claims = new ArrayList<>();
+
                     entity.path("claims").path("P18").forEach(claims::add);
+
                     claims.sort(Comparator.comparing(
-                            claim -> !"preferred".equals(claim.path("rank").asText())
+                            claim -> !"preferred".equals(
+                                    claim.path("rank").asText()
+                            )
                     ));
 
                     List<String> choices = new ArrayList<>();
@@ -280,25 +343,40 @@ public class AttractionImageService {
                         if (!"deprecated".equals(claim.path("rank").asText())) {
                             addFile(
                                     choices,
-                                    claim.path("mainsnak").path("datavalue").path("value").asText()
+                                    claim.path("mainsnak")
+                                            .path("datavalue")
+                                            .path("value")
+                                            .asText()
                             );
                         }
                     }
 
                     choices.addAll(files.get(place));
+
                     files.put(
                             place,
-                            choices.stream().distinct().limit(2).collect(Collectors.toList())
+                            choices.stream()
+                                    .distinct()
+                                    .limit(2)
+                                    .collect(Collectors.toList())
                     );
 
-                    String english = entity.path("labels").path("en").path("value").asText();
+                    String english = entity.path("labels")
+                            .path("en")
+                            .path("value")
+                            .asText();
+
                     if (!english.isEmpty()) {
                         place.setName(english);
                     }
 
-                    if (place.getDescription() == null || place.getDescription().isEmpty()) {
+                    if (place.getDescription() == null
+                            || place.getDescription().isEmpty()) {
                         place.setDescription(
-                                entity.path("descriptions").path("en").path("value").asText()
+                                entity.path("descriptions")
+                                        .path("en")
+                                        .path("value")
+                                        .asText()
                         );
                     }
                 }
@@ -308,39 +386,56 @@ public class AttractionImageService {
         }
 
         List<Attraction> imageCandidates = new ArrayList<>(places);
-        imageCandidates.sort(Comparator.comparingDouble(
-                (Attraction place) -> AttractionsService.score(
-                        properties.get(place),
-                        result.sitelinks.getOrDefault(place, 0)
-                )
-        ).reversed());
 
-        imageCandidates = imageCandidates.stream().limit(40).collect(Collectors.toList());
+        imageCandidates.sort(
+                Comparator.comparingDouble(
+                        (Attraction place) -> AttractionsService.score(
+                                properties.get(place),
+                                result.sitelinks.getOrDefault(place, 0)
+                        )
+                ).reversed()
+        );
 
-        List<Attraction> missingFiles = imageCandidates.stream()
-                .filter(place -> files.get(place).isEmpty() && articleTitles.containsKey(place))
+        imageCandidates = imageCandidates.stream()
+                .limit(40)
                 .collect(Collectors.toList());
 
-        if (!missingFiles.isEmpty()) {
+        for (String language : languages) {
+            List<Attraction> missingFiles = imageCandidates.stream()
+                    .filter(place ->
+                            files.get(place).isEmpty()
+                                    && language.equals(articleLanguages.get(place)))
+                    .toList();
+
+            if (missingFiles.isEmpty()) {
+                continue;
+            }
+
             try {
                 String names = missingFiles.stream()
                         .map(articleTitles::get)
                         .distinct()
                         .collect(Collectors.joining("|"));
 
-                UriComponentsBuilder request = UriComponentsBuilder
-                        .fromUriString("https://en.wikipedia.org/w/api.php")
-                        .queryParam("action", "query")
-                        .queryParam("format", "json")
-                        .queryParam("titles", names)
-                        .queryParam("redirects", 1)
-                        .queryParam("prop", "pageimages|pageprops")
-                        .queryParam("ppprop", "wikibase_item")
-                        .queryParam("piprop", "name")
-                        .queryParam("pilimit", 50)
-                        .queryParam("pilicense", "free");
+                UriComponentsBuilder request =
+                        UriComponentsBuilder
+                                .fromUriString(
+                                        "https://" + language
+                                                + ".wikipedia.org/w/api.php"
+                                )
+                                .queryParam("action", "query")
+                                .queryParam("format", "json")
+                                .queryParam("titles", names)
+                                .queryParam("redirects", 1)
+                                .queryParam("prop", "pageimages|pageprops")
+                                .queryParam("ppprop", "wikibase_item")
+                                .queryParam("piprop", "name")
+                                .queryParam("pilimit", 50)
+                                .queryParam("pilicense", "free");
 
-                JsonNode pages = get(request, deadline).path("query").path("pages");
+                JsonNode pages = get(request, deadline)
+                        .path("query")
+                        .path("pages");
 
                 if (!pages.isObject()) {
                     throw new IllegalStateException("Invalid linked article response");
@@ -348,11 +443,17 @@ public class AttractionImageService {
 
                 for (Attraction place : missingFiles) {
                     for (JsonNode page : pages) {
-                        // The entity's location was verified before accepting its sitelink.
+                        // The entity's location was verified before
+                        // accepting its sitelink.
                         if (ids.get(place).equals(
-                                page.path("pageprops").path("wikibase_item").asText()
+                                page.path("pageprops")
+                                        .path("wikibase_item")
+                                        .asText()
                         )) {
-                            addFile(files.get(place), page.path("pageimage").asText());
+                            addFile(
+                                    files.get(place),
+                                    page.path("pageimage").asText()
+                            );
                         }
                     }
                 }
@@ -372,18 +473,22 @@ public class AttractionImageService {
             try {
                 String batch = String.join(
                         "|",
-                        titles.subList(start, Math.min(start + 50, titles.size()))
+                        titles.subList(
+                                start,
+                                Math.min(start + 50, titles.size())
+                        )
                 );
 
-                UriComponentsBuilder request = UriComponentsBuilder
-                        .fromUriString("https://commons.wikimedia.org/w/api.php")
-                        .queryParam("action", "query")
-                        .queryParam("format", "json")
-                        .queryParam("redirects", 1)
-                        .queryParam("titles", batch)
-                        .queryParam("prop", "imageinfo")
-                        .queryParam("iiurlwidth", 640)
-                        .queryParam("iiprop", "url|extmetadata|mime|size");
+                UriComponentsBuilder request =
+                        UriComponentsBuilder
+                                .fromUriString("https://commons.wikimedia.org/w/api.php")
+                                .queryParam("action", "query")
+                                .queryParam("format", "json")
+                                .queryParam("redirects", 1)
+                                .queryParam("titles", batch)
+                                .queryParam("prop", "imageinfo")
+                                .queryParam("iiurlwidth", 640)
+                                .queryParam("iiprop", "url|extmetadata|mime|size");
 
                 JsonNode query = get(request, deadline).path("query");
 
@@ -391,17 +496,24 @@ public class AttractionImageService {
                     throw new IllegalStateException("Invalid file response");
                 }
 
-                query.path("pages").forEach(page -> infoByTitle.put(
-                        fileKey(page.path("title").asText()),
-                        page.path("imageinfo").path(0)
-                ));
+                query.path("pages").forEach(page ->
+                        infoByTitle.put(
+                                fileKey(page.path("title").asText()),
+                                page.path("imageinfo").path(0)
+                        )
+                );
 
                 for (String field : List.of("redirects", "normalized")) {
                     query.path(field).forEach(link -> {
-                        JsonNode info = infoByTitle.get(fileKey(link.path("to").asText()));
+                        JsonNode info = infoByTitle.get(
+                                fileKey(link.path("to").asText())
+                        );
 
                         if (info != null) {
-                            infoByTitle.put(fileKey(link.path("from").asText()), info);
+                            infoByTitle.put(
+                                    fileKey(link.path("from").asText()),
+                                    info
+                            );
                         }
                     });
                 }
@@ -428,8 +540,13 @@ public class AttractionImageService {
             return "";
         }
 
-        String value = props.path("wiki_and_media").path(key).asText();
-        return value.isEmpty() ? props.path("datasource").path("raw").path(key).asText() : value;
+        String value = props.path("wiki_and_media")
+                .path(key)
+                .asText();
+
+        return value.isEmpty()
+                ? props.path("datasource").path("raw").path(key).asText()
+                : value;
     }
 
     private static void addFile(List<String> files, String name) {
@@ -444,9 +561,16 @@ public class AttractionImageService {
 
     static boolean applyImage(Attraction place, JsonNode info) {
         JsonNode metadata = info.path("extmetadata");
-        String license = metadata.path("LicenseShortName").path("value").asText();
+
+        String license = metadata.path("LicenseShortName")
+                .path("value")
+                .asText();
+
         String source = info.path("descriptionurl").asText();
-        String image = info.path("thumburl").asText(info.path("url").asText());
+
+        String image = info.path("thumburl")
+                .asText(info.path("url").asText());
+
         String mime = info.path("mime").asText();
 
         if (!license.matches("CC BY(?:-SA)?(?: [0-9.]+)?|CC0(?: [0-9.]+)?|Public domain")
@@ -461,7 +585,10 @@ public class AttractionImageService {
         }
 
         String artist = HtmlUtils.htmlUnescape(
-                metadata.path("Artist").path("value").asText().replaceAll("<[^>]*>", "")
+                metadata.path("Artist")
+                        .path("value")
+                        .asText()
+                        .replaceAll("<[^>]*>", "")
         ).replaceAll("\\s+", " ").trim();
 
         if (license.startsWith("CC BY") && artist.isEmpty()) {
@@ -470,15 +597,24 @@ public class AttractionImageService {
 
         place.setImageUrl(image);
         place.setImagePageUrl(source);
-        place.setImageAttribution(artist.isEmpty() ? "Wikimedia Commons" : artist);
+
+        place.setImageAttribution(
+                artist.isEmpty() ? "Wikimedia Commons" : artist
+        );
+
         place.setImageLicense(license);
 
         return true;
     }
 
-    static boolean near(Attraction place, JsonNode coordinate, double maximum) {
+    static boolean near(
+            Attraction place,
+            JsonNode coordinate,
+            double maximum
+    ) {
         double lat = coordinate.path("lat")
                 .asDouble(coordinate.path("latitude").asDouble(Double.NaN));
+
         double lon = coordinate.path("lon")
                 .asDouble(coordinate.path("longitude").asDouble(Double.NaN));
 
@@ -488,7 +624,12 @@ public class AttractionImageService {
                 && Math.abs(lat) <= 90
                 && Double.isFinite(lon)
                 && Math.abs(lon) <= 180
-                && distance(place.getLatitude(), place.getLongitude(), lat, lon) <= maximum;
+                && distance(
+                place.getLatitude(),
+                place.getLongitude(),
+                lat,
+                lon
+        ) <= maximum;
     }
 
     static String normalize(String value) {
@@ -511,11 +652,21 @@ public class AttractionImageService {
         }
     }
 
-    static double distance(double lat1, double lon1, double lat2, double lon2) {
-        double a = Math.pow(Math.sin(Math.toRadians(lat2 - lat1) / 2), 2)
-                + Math.cos(Math.toRadians(lat1))
+    static double distance(
+            double lat1,
+            double lon1,
+            double lat2,
+            double lon2
+    ) {
+        double a = Math.pow(
+                Math.sin(Math.toRadians(lat2 - lat1) / 2),
+                2
+        ) + Math.cos(Math.toRadians(lat1))
                 * Math.cos(Math.toRadians(lat2))
-                * Math.pow(Math.sin(Math.toRadians(lon2 - lon1) / 2), 2);
+                * Math.pow(
+                Math.sin(Math.toRadians(lon2 - lon1) / 2),
+                2
+        );
 
         return 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, a)));
     }
