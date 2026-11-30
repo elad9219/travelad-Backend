@@ -1,42 +1,60 @@
 package com.example.travelad.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
 public class CORS {
+
     @Bean
-    public CorsFilter corsFilter() {
-        // Create new url configuration for browsers
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        // Create new cors configuration
+    public CorsFilter corsFilter(
+            @Value("${travelad.cors.allowed-origins:https://travelad.vercel.app,http://localhost:3000,http://127.0.0.1:3000}")
+            String configuredOrigins) {
+
+        List<String> allowedOrigins = Arrays.stream(configuredOrigins.split(","))
+                .map(String::strip)
+                .filter(origin -> !origin.isEmpty())
+                .distinct()
+                .toList();
+
+        if (allowedOrigins.isEmpty()
+                || allowedOrigins.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalArgumentException(
+                    "Explicit CORS origins must be configured"
+            );
+        }
+
         CorsConfiguration config = new CorsConfiguration();
 
-        // Allow credentials (cookies, authorization headers, etc.)
-        config.setAllowCredentials(true);
+        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowCredentials(false);
 
-        // Allow any origin (Vercel, localhost, etc.)
-        config.addAllowedOriginPattern("*");
+        config.setAllowedMethods(List.of(
+                "GET",
+                "HEAD",
+                "POST",
+                "DELETE",
+                "OPTIONS"
+        ));
 
-        // Allow any header
-        config.addAllowedHeader("*");
+        config.setAllowedHeaders(List.of(
+                "Accept",
+                "Content-Type"
+        ));
 
-        // Allow specific methods
-        config.addAllowedMethod("OPTIONS");
-        config.addAllowedMethod("GET");
-        config.addAllowedMethod("POST");
-        config.addAllowedMethod("PUT");
-        config.addAllowedMethod("DELETE");
+        config.setExposedHeaders(List.of("Retry-After"));
+        config.setMaxAge(3600L);
 
-        // Expose authorization header
-        config.setExposedHeaders(List.of("authorization"));
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
 
-        // Apply configuration to all routes
         source.registerCorsConfiguration("/**", config);
 
         return new CorsFilter(source);

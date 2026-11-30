@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.isOneOf;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
@@ -50,15 +51,48 @@ class MigrationCompatibilityTest {
     void readinessReturnsOpenApiMetadata() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.openapi").value(org.hamcrest.Matchers.startsWith("3.")))
+                .andExpect(jsonPath("$.openapi")
+                        .value(org.hamcrest.Matchers.startsWith("3.")))
                 .andExpect(jsonPath("$.paths").isMap());
     }
 
     @Test
     void browserCanReadTheReadinessResponse() throws Exception {
-        mvc.perform(get("/v3/api-docs").header("Origin", "http://localhost:3000"))
+        for (String origin : new String[]{
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+                "https://travelad.vercel.app"
+        }) {
+            mvc.perform(get("/v3/api-docs").header("Origin", origin))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(
+                            "Access-Control-Allow-Origin", origin))
+                    .andExpect(header().doesNotExist(
+                            "Access-Control-Allow-Credentials"));
+        }
+    }
+
+    @Test
+    void rejectsUnapprovedBrowserOrigin() throws Exception {
+        mvc.perform(get("/v3/api-docs")
+                        .header("Origin", "https://example.invalid"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(
+                        "Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void acceptsHistoryDeletePreflightFromApprovedOrigin() throws Exception {
+        mvc.perform(options("/cache/cities")
+                        .header("Origin", "http://localhost:3000")
+                        .header("Access-Control-Request-Method", "DELETE"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+                .andExpect(header().string(
+                        "Access-Control-Allow-Origin",
+                        "http://localhost:3000"))
+                .andExpect(header().string(
+                        "Access-Control-Allow-Methods",
+                        org.hamcrest.Matchers.containsString("DELETE")));
     }
 
     @Test
@@ -73,12 +107,14 @@ class MigrationCompatibilityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].source").value("MOCK"))
                 .andExpect(jsonPath("$[0].segments").isArray())
-                .andExpect(jsonPath("$[0].outboundSegments[0].origin").value("TLV"))
+                .andExpect(jsonPath("$[0].outboundSegments[0].origin")
+                        .value("TLV"))
                 .andExpect(jsonPath("$[0].outboundSegments[-1].destination")
                         .value(isOneOf("CDG", "ORY")))
                 .andExpect(jsonPath("$[0].returnSegments[0].origin")
                         .value(isOneOf("CDG", "ORY")))
-                .andExpect(jsonPath("$[0].returnSegments[-1].destination").value("TLV"))
+                .andExpect(jsonPath("$[0].returnSegments[-1].destination")
+                        .value("TLV"))
                 .andExpect(jsonPath("$[0].price", greaterThan(0.0)));
     }
 }
