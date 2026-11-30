@@ -73,23 +73,38 @@ public class AttractionsService {
 
         List<Attraction> existing = attractions.findByCityIgnoreCase(city);
 
-        int latest = existing.stream()
+        String expectedCountry = AttractionIdentity.requestedCountry(city);
+
+        List<Attraction> matching = existing.stream()
+                .filter(a -> AttractionIdentity.matchesCountry(a, expectedCountry))
+                .toList();
+
+        boolean mismatchedCache = existing.stream().anyMatch(a ->
+                a.getSelectionVersion() != null
+                        && !AttractionIdentity.matchesCountry(a, expectedCountry));
+
+        int latest = matching.stream()
                 .map(Attraction::getSelectionVersion)
                 .filter(Objects::nonNull)
                 .max(Integer::compareTo)
                 .orElse(VERSION);
 
-        List<Attraction> fallback = ordered(existing.stream()
-                .filter(a -> Integer.valueOf(latest).equals(a.getSelectionVersion()))
-                .collect(Collectors.toList()));
+        List<Attraction> fallback = AttractionIdentity.distinct(
+                ordered(matching.stream()
+                        .filter(a -> Integer.valueOf(latest).equals(a.getSelectionVersion()))
+                        .collect(Collectors.toList()))
+        );
 
-        List<Attraction> current = ordered(existing.stream()
-                .filter(a -> Integer.valueOf(VERSION).equals(a.getSelectionVersion()))
-                .collect(Collectors.toList()));
+        List<Attraction> current = AttractionIdentity.distinct(
+                ordered(matching.stream()
+                        .filter(a -> Integer.valueOf(VERSION).equals(a.getSelectionVersion()))
+                        .collect(Collectors.toList()))
+        );
 
         long ttl = status.isComplete() ? 86400000L : 900000L;
 
         if (Integer.valueOf(VERSION).equals(status.getVersion())
+                && (!status.isComplete() || !mismatchedCache)
                 && status.getRefreshedAt() != null
                 && now - status.getRefreshedAt() < ttl) {
 
@@ -125,14 +140,22 @@ public class AttractionsService {
             List<Attraction> fallback
     ) {
         try {
+            String expectedCountry = AttractionIdentity.requestedCountry(city);
+
+            Map<String, String> search = new LinkedHashMap<>(Map.of(
+                    "text", city,
+                    "type", "city",
+                    "limit", "1",
+                    "lang", "en"
+            ));
+
+            if (!expectedCountry.isEmpty()) {
+                search.put("filter", "countrycode:" + expectedCountry);
+            }
+
             JsonNode geocoding = get(
                     "https://api.geoapify.com/v1/geocode/search",
-                    Map.of(
-                            "text", city,
-                            "type", "city",
-                            "limit", "1",
-                            "lang", "en"
-                    )
+                    search
             );
 
             JsonNode location = geocoding
@@ -140,7 +163,12 @@ public class AttractionsService {
                     .path(0)
                     .path("properties");
 
-            if (!location.hasNonNull("place_id") || !coordinates(location)) {
+            if (!location.hasNonNull("place_id")
+                    || !coordinates(location)
+                    || (!expectedCountry.isEmpty()
+                    && !expectedCountry.equalsIgnoreCase(
+                    location.path("country_code").asText()
+            ))) {
                 throw new IllegalStateException("City could not be located");
             }
 
@@ -174,6 +202,22 @@ public class AttractionsService {
                     for (JsonNode feature : result.path("features")) {
                         JsonNode props = feature.path("properties");
 
+                        String country = props.path("country").asText();
+                        String featureCode = props.path("country_code").asText();
+
+                        if (country.isBlank()) {
+                            country = location.path("country").asText();
+                        }
+
+                        if (!expectedCountry.isEmpty()
+                                && ((!featureCode.isBlank()
+                                && !expectedCountry.equalsIgnoreCase(featureCode))
+                                || !expectedCountry.equals(
+                                AttractionIdentity.countryCode(country)
+                        ))) {
+                            continue;
+                        }
+
                         String name = first(
                                 props.path("name:en").asText(),
                                 props.path("name_other").path("en").asText(),
@@ -191,7 +235,7 @@ public class AttractionsService {
 
                         attraction.setName(name);
                         attraction.setCity(city);
-                        attraction.setCountry(props.path("country").asText());
+                        attraction.setCountry(country);
                         attraction.setAddress(props.path("formatted").asText());
                         attraction.setDescription(props.path("description").asText());
                         attraction.setPhone(props.path("contact").path("phone").asText());
@@ -273,7 +317,8 @@ public class AttractionsService {
                             .thenComparing(Attraction::getName)
             );
 
-            List<Attraction> selected = candidates.stream()
+            List<Attraction> selected = AttractionIdentity.distinct(candidates)
+                    .stream()
                     .limit(20)
                     .collect(Collectors.toList());
 
@@ -291,6 +336,7 @@ public class AttractionsService {
 
                 Optional<Attraction> old = existing.stream()
                         .filter(a -> !retained.contains(a.getId())
+                                && AttractionIdentity.matchesCountry(a, expectedCountry)
                                 && (Objects.equals(a.getName(), attraction.getName())
                                 || Objects.equals(a.getName(), originalNames.get(attraction)))
                                 && a.getLatitude() != null
