@@ -3,6 +3,8 @@ package com.example.travelad.controller;
 import com.example.travelad.config.AppConfig;
 import com.example.travelad.config.GooglePlacesQuota;
 import com.example.travelad.config.PublicRequestLimits;
+import com.example.travelad.dto.WeatherDto;
+import com.example.travelad.service.WeatherProtection;
 import com.example.travelad.service.WeatherService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,10 +27,15 @@ import java.net.SocketTimeoutException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.function.Supplier;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -50,7 +57,9 @@ class WeatherControllerTest {
     @MockitoBean
     private GooglePlacesQuota googlePlacesQuota;
 
-    // Request throttling is covered separately by PublicRequestLimitsTest.
+    @MockitoBean
+    private WeatherProtection protection;
+
     @MockitoBean
     private PublicRequestLimits publicRequestLimits;
 
@@ -68,6 +77,12 @@ class WeatherControllerTest {
     @BeforeEach
     void setUp() {
         server = MockRestServiceServer.bindTo(http).build();
+
+        // Provider parsing tests must be independent of cache state and Redis.
+        doAnswer(invocation ->
+                invocation.<Supplier<WeatherDto>>getArgument(1).get())
+                .when(protection)
+                .getOrLoad(anyString(), any());
     }
 
     @AfterEach
@@ -75,15 +90,27 @@ class WeatherControllerTest {
         server.verify();
     }
 
+    @Test
+    void quotaUnavailableIsReportedAsServiceUnavailable() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
+                .when(protection)
+                .getOrLoad(anyString(), any());
+
+        mvc.perform(get("/weather").param("city", "Paris"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
     private void respond(String body, HttpStatus status) {
         server.expect(request -> {
             assertEquals("https", request.getURI().getScheme());
             assertEquals("api.weatherapi.com", request.getURI().getHost());
             assertEquals("/v1/current.json", request.getURI().getPath());
+
         }).andRespond(
                 withStatus(status)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .body(body));
+                        .body(body)
+        );
     }
 
     @Test
@@ -144,6 +171,7 @@ class WeatherControllerTest {
             );
 
             assertEquals(2, query.split("&").length);
+
         }).andRespond(withSuccess(VALID, MediaType.APPLICATION_JSON));
 
         mvc.perform(get("/weather").param("city", "  " + city + "  "))

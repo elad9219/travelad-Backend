@@ -22,30 +22,49 @@ public class WeatherService {
     private final RestTemplate http;
     private final String apiKey;
     private final String baseUrl;
+    private final WeatherProtection protection;
+
     private final ObjectMapper json = new ObjectMapper();
 
     public WeatherService(RestTemplate http,
                           @Value("${weatherapi.api.key}") String apiKey,
-                          @Value("${weatherapi.base.url}") String baseUrl) {
+                          @Value("${weatherapi.base.url}") String baseUrl,
+                          WeatherProtection protection) {
+
         this.http = http;
         this.apiKey = apiKey;
         this.baseUrl = baseUrl;
+        this.protection = protection;
     }
 
     public WeatherDto getWeatherByCity(String city) {
         String normalized = CityCacheService.normalizeCity(city);
+
+        return protection.getOrLoad(
+                normalized,
+                () -> fetchWeather(normalized)
+        );
+    }
+
+    private WeatherDto fetchWeather(String normalized) {
         String body;
 
         try {
-            body = http.getForObject(requestUri(normalized), String.class);
+            body = http.getForObject(
+                    requestUri(normalized), String.class);
+
         } catch (RestClientResponseException failure) {
             if (failure.getStatusCode().value() == 400
                     && isUnknownLocation(failure.getResponseBodyAsString())) {
+
                 throw new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "Weather location not found");
+                        "Weather location not found"
+                );
             }
+
             throw unavailable();
+
         } catch (RestClientException failure) {
             throw unavailable();
         }
@@ -67,10 +86,12 @@ public class WeatherService {
                     || humidity < 0
                     || humidity > 100
                     || humidity != Math.rint(humidity)) {
+
                 throw unavailable();
             }
 
             WeatherDto result = new WeatherDto();
+
             result.setCity(text(location, "name"));
             result.setRegion(optionalText(location, "region"));
             result.setCountry(text(location, "country"));
@@ -83,6 +104,7 @@ public class WeatherService {
             result.setLastUpdated(text(current, "last_updated"));
 
             return result;
+
         } catch (JsonProcessingException failure) {
             throw unavailable();
         }
@@ -94,9 +116,10 @@ public class WeatherService {
 
         URI configured = URI.create(baseUrl);
 
-        // Preserve existing configuration while securing calls to the actual provider.
+        // Preserve existing configuration while securing calls to the provider.
         if ("api.weatherapi.com".equalsIgnoreCase(configured.getHost())
                 && "http".equalsIgnoreCase(configured.getScheme())) {
+
             builder.scheme("https").port(-1);
         }
 
@@ -121,6 +144,7 @@ public class WeatherService {
             return code.isIntegralNumber()
                     && code.canConvertToInt()
                     && code.intValue() == 1006;
+
         } catch (JsonProcessingException failure) {
             return false;
         }
@@ -129,7 +153,9 @@ public class WeatherService {
     private double number(JsonNode parent, String field) {
         JsonNode value = parent.path(field);
 
-        if (!value.isNumber() || !Double.isFinite(value.doubleValue())) {
+        if (!value.isNumber()
+                || !Double.isFinite(value.doubleValue())) {
+
             throw unavailable();
         }
 
@@ -148,11 +174,12 @@ public class WeatherService {
 
     private String optionalText(JsonNode parent, String field) {
         JsonNode value = parent.path(field);
+
         return value.isTextual() ? value.textValue() : "";
     }
 
     private ExternalApiException unavailable() {
-        // Do not include upstream bodies, request URLs or API keys in exceptions.
+        // Never include upstream bodies, request URLs or API keys.
         return new ExternalApiException("Weather provider unavailable");
     }
 }
