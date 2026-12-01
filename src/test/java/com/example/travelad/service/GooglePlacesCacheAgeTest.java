@@ -37,7 +37,7 @@ class GooglePlacesCacheAgeTest {
         when(repository.findByPlaceId("paris-id")).thenReturn(Optional.of(expired));
         server.expect(requestTo(containsString("/textsearch/json"))).andRespond(withSuccess("""
                 {"status":"OK","results":[{"place_id":"paris-id","name":"Paris",
-                  "formatted_address":"Paris, France",
+                  "formatted_address":"Paris, France","types":["locality"],
                   "geometry":{"location":{"lat":48.86,"lng":2.35}}}]}
                 """, MediaType.APPLICATION_JSON));
 

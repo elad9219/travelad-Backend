@@ -35,6 +35,9 @@ public class GooglePlaces {
     @Transient
     private List<String> photoAttributions = List.of();
 
+    @Transient
+    private boolean notFound;
+
     // Existing column records the fetch time and is renewed when provider data is refreshed.
     private LocalDateTime createdAt = LocalDateTime.now();
 

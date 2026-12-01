@@ -57,6 +57,10 @@ public class GooglePlacesController {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).build();
         }
 
+        if (place != null && place.isNotFound()) {
+            return ResponseEntity.notFound().build();
+        }
+
         if (place == null ||
                 place.getPlaceId() == null ||
                 place.getPlaceId().isBlank() ||

@@ -89,6 +89,17 @@ class PlaceAndHistoryControllerTest {
     }
 
     @Test
+    void missingDestinationReturnsNotFoundWithoutWritingHistory() throws Exception {
+        GooglePlaces fallback = place();
+        fallback.setPlaceId("unknown_Tokyo");
+        fallback.setNotFound(true);
+        when(places.searchPlaceByCity("Tokyo")).thenReturn(fallback);
+        mvc.perform(get("/api/places/search").param("city", "Tokyo").param("userId", "user-1"))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(history);
+    }
+
+    @Test
     void providerFailureAndNullResponseAreNotEmptySuccesses() throws Exception {
         when(places.searchPlaceByCity("Tokyo"))
                 .thenThrow(new IllegalStateException("private-provider-detail"));

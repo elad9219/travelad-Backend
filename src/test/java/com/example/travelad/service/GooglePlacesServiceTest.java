@@ -39,7 +39,7 @@ class GooglePlacesServiceTest {
 
     private static final String PLACE =
             "{\"status\":\"OK\",\"results\":[{\"place_id\":\"known-place\","
-                    + "\"name\":\"Paris\",\"formatted_address\":\"Paris, France\","
+                    + "\"name\":\"Paris\",\"formatted_address\":\"Paris, France\",\"types\":[\"locality\",\"political\"],"
                     + "\"geometry\":{\"location\":{\"lat\":48.85,\"lng\":2.35}}}]}";
 
     private final GooglePlacesRepository repository =
@@ -156,12 +156,38 @@ class GooglePlacesServiceTest {
         server.verify();
     }
 
+    @Test
+    void noResultsAndNonGeographicResultsAreNotFound() {
+        textSearch("{\"status\":\"ZERO_RESULTS\",\"results\":[]}");
+        textSearch(PLACE.replace("locality", "restaurant"));
+        assertTrue(service.findPlaceByCity("Paris").isNotFound());
+        assertTrue(service.findPlaceByCity("Paris").isNotFound());
+        verify(repository, never()).save(any());
+        server.verify();
+    }
+
+    @Test
+    void aCityInAnotherCountryDoesNotMatch() {
+        textSearch(PLACE);
+        assertTrue(service.findPlaceByCity("Paris, United States").isNotFound());
+        verify(repository, never()).save(any());
+        server.verify();
+    }
+
+    @Test
+    void aCityInAnotherUsStateDoesNotMatch() {
+        textSearch(PLACE.replace("Paris, France", "Paris, TX, USA"));
+        assertTrue(service.findPlaceByCity("Paris, Maine, United States").isNotFound());
+        verify(repository, never()).save(any());
+        server.verify();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"status\":\"OK\",\"results\":[]}",
-            "{\"status\":\"OK\",\"results\":[{\"place_id\":\"known\",\"name\":\"Paris\"}]}",
-            "{\"status\":\"OK\",\"results\":[{\"place_id\":\"known\",\"name\":\"Paris\",\"geometry\":{\"location\":{\"lat\":95,\"lng\":2}}}]}",
-            "{\"status\":\"OK\",\"results\":[{\"place_id\":\"\",\"name\":\"Paris\",\"geometry\":{\"location\":{\"lat\":48,\"lng\":2}}}]}"
+            "{\"status\":\"OK\",\"results\":[{\"place_id\":\"known\",\"name\":\"Paris\",\"types\":[\"locality\"]}]}",
+            "{\"status\":\"OK\",\"results\":[{\"place_id\":\"known\",\"name\":\"Paris\",\"types\":[\"locality\"],\"geometry\":{\"location\":{\"lat\":95,\"lng\":2}}}]}",
+            "{\"status\":\"OK\",\"results\":[{\"place_id\":\"\",\"name\":\"Paris\",\"types\":[\"locality\"],\"geometry\":{\"location\":{\"lat\":48,\"lng\":2}}}]}"
     })
     void malformedProviderDataIsNotPersisted(String response) {
         textSearch(response);

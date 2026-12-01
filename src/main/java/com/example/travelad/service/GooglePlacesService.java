@@ -70,6 +70,9 @@ public class GooglePlacesService {
                 || place.getCountry().isBlank())) {
             loadDisplayDetails(place, includePhoto);
         }
+        if (usable(place) && (place.isNotFound() || !matchesRequestedLocation(city, place.getAddress()))) {
+            return notFound(city);
+        }
 
         return place;
     }
@@ -97,6 +100,8 @@ public class GooglePlacesService {
                 place = fetchPlace(requestedCity, key);
                 cache.put(key, new CachedPlace(copyCoordinates(place)));
                 return place;
+            } catch (DestinationNotFound e) {
+                return notFound(requestedCity);
             } catch (Exception e) {
                 logger.warn(
                         "Place lookup failed ({})",
@@ -141,17 +146,33 @@ public class GooglePlacesService {
                 JsonNode.class
         );
 
-        JsonNode result = response == null
-                ? null
-                : response.path("results").path(0);
+        if (response != null && "ZERO_RESULTS".equals(response.path("status").asText())) {
+            throw new DestinationNotFound();
+        }
 
         if (response == null ||
                 !"OK".equals(response.path("status").asText()) ||
-                result == null ||
-                !result.isObject()) {
+                !response.path("results").isArray() ||
+                response.path("results").isEmpty()) {
             throw new IllegalStateException(
                     "Place provider returned no usable result"
             );
+        }
+
+        JsonNode result = null;
+        boolean hasTypes = false;
+        for (JsonNode candidate : response.path("results")) {
+            hasTypes |= candidate.path("types").isArray();
+            if (candidate.isObject() &&
+                    isGeographicPlace(candidate) &&
+                    matchesRequestedLocation(city, candidate.path("formatted_address").asText(""))) {
+                result = candidate;
+                break;
+            }
+        }
+        if (result == null) {
+            if (!hasTypes) throw new IllegalStateException("Missing place types");
+            throw new DestinationNotFound();
         }
 
         JsonNode location = result.path("geometry").path("location");
@@ -208,8 +229,8 @@ public class GooglePlacesService {
                             Map.of(
                                     "place_id", place.getPlaceId(),
                                     "fields", includePhoto
-                                            ? "name,formatted_address,photos"
-                                            : "name,formatted_address"
+                                            ? "name,formatted_address,types,photos"
+                                            : "name,formatted_address,types"
                             )
                     ),
                     JsonNode.class
@@ -221,6 +242,10 @@ public class GooglePlacesService {
             }
 
             JsonNode result = response.path("result");
+            if (result.path("types").isArray() && !isGeographicPlace(result)) {
+                place.setNotFound(true);
+                return;
+            }
             String name = result.path("name").asText("");
             if (!name.isBlank()) {
                 place.setName(name);
@@ -351,6 +376,61 @@ public class GooglePlacesService {
         place.setComplete(false);
         return place;
     }
+
+    private static boolean matchesRequestedLocation(String city, String address) {
+        String expectedCode = AttractionIdentity.requestedCountry(city);
+        String actualCode = AttractionIdentity.requestedCountry(address == null ? "" : address);
+        if (!expectedCode.isEmpty() && !actualCode.isEmpty() && !expectedCode.equals(actualCode)) {
+            return false;
+        }
+        if (!"us".equals(expectedCode) || !"us".equals(actualCode)) return true;
+        String expectedState = usState(city);
+        String actualState = usState(address);
+        return expectedState.isEmpty() || actualState.isEmpty() || expectedState.equals(actualState);
+    }
+
+    private static String usState(String address) {
+        String[] parts = address.split(",");
+        if (parts.length < 3) return "";
+        String state = parts[parts.length - 2].strip().toLowerCase(Locale.ROOT);
+        String[] states = ("al:alabama|ak:alaska|az:arizona|ar:arkansas|ca:california|co:colorado|" +
+                "ct:connecticut|de:delaware|dc:district of columbia|fl:florida|ga:georgia|hi:hawaii|" +
+                "id:idaho|il:illinois|in:indiana|ia:iowa|ks:kansas|ky:kentucky|la:louisiana|" +
+                "me:maine|md:maryland|ma:massachusetts|mi:michigan|mn:minnesota|ms:mississippi|" +
+                "mo:missouri|mt:montana|ne:nebraska|nv:nevada|nh:new hampshire|nj:new jersey|" +
+                "nm:new mexico|ny:new york|nc:north carolina|nd:north dakota|oh:ohio|ok:oklahoma|" +
+                "or:oregon|pa:pennsylvania|ri:rhode island|sc:south carolina|sd:south dakota|" +
+                "tn:tennessee|tx:texas|ut:utah|vt:vermont|va:virginia|wa:washington|wv:west virginia|" +
+                "wi:wisconsin|wy:wyoming").split("\\|");
+        for (String entry : states) {
+            String[] fields = entry.split(":");
+            if (state.equals(fields[0]) || state.equals(fields[1])) return fields[0];
+        }
+        return "";
+    }
+
+    private static boolean isGeographicPlace(JsonNode candidate) {
+        // The city search must not select a business or tourist attraction.
+        JsonNode types = candidate.path("types");
+        if (!types.isArray()) return false;
+        for (JsonNode type : types) {
+            String value = type.asText("");
+            if (value.equals("locality") || value.equals("postal_town") ||
+                    value.startsWith("sublocality") ||
+                    value.startsWith("administrative_area_level_")) return true;
+            if (value.equals("country") && List.of("Singapore", "Monaco", "Vatican City", "San Marino")
+                    .contains(candidate.path("name").asText(""))) return true;
+        }
+        return false;
+    }
+
+    private GooglePlaces notFound(String city) {
+        GooglePlaces place = fallback(city);
+        place.setNotFound(true);
+        return place;
+    }
+
+    private static final class DestinationNotFound extends RuntimeException {}
 
     private static class CachedPlace {
 
