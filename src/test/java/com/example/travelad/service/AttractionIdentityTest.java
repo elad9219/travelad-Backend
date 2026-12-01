@@ -5,6 +5,7 @@ import com.example.travelad.beans.AttractionCacheStatus;
 import com.example.travelad.repositories.AttractionCacheStatusRepository;
 import com.example.travelad.repositories.AttractionRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
@@ -31,8 +32,15 @@ class AttractionIdentityTest {
 
     private final RestTemplate http = new RestTemplate();
 
+    private final GeoapifyQuota quota = mock(GeoapifyQuota.class);
+
     private final AttractionsService service =
-            new AttractionsService(repository, statuses, images, "test-key", http);
+            new AttractionsService(repository, statuses, images, "test-key", http, quota);
+
+    @BeforeEach
+    void allowRefresh() {
+        when(quota.reserveRefresh()).thenReturn(true);
+    }
 
     private final MockRestServiceServer server =
             MockRestServiceServer.bindTo(http).build();

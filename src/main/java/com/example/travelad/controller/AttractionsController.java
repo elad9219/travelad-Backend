@@ -2,6 +2,7 @@ package com.example.travelad.controller;
 
 import com.example.travelad.beans.Attraction;
 import com.example.travelad.service.AttractionsService;
+import com.example.travelad.service.GeoapifyQuota;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +23,8 @@ public class AttractionsController {
             return ResponseEntity.ok(service.searchPlacesByCity(city));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
+        } catch (GeoapifyQuota.Unavailable ex) {
+            return ResponseEntity.status(503).build();
         } catch (IllegalStateException ex) {
             return ResponseEntity.status(502).build();
         }

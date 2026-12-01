@@ -172,6 +172,16 @@ class PublicRequestLimitsTest {
                 registry, "/api/places/cache/cities/clear"));
     }
 
+    @Test
+    void flightAndAirportMetadataRoutesHaveARequestBudget() {
+        var registry = new TestInterceptorRegistry();
+        new PublicRequestLimits().addInterceptors(registry);
+
+        assertEquals(1, matchingInterceptors(registry, "/flights"));
+        assertEquals(1, matchingInterceptors(registry, "/flights/advancedFlightSearch"));
+        assertEquals(1, matchingInterceptors(registry, "/iata-codes"));
+    }
+
     private long matchingInterceptors(
             TestInterceptorRegistry registry, String path) {
 

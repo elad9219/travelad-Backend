@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -32,32 +31,25 @@ public class AttractionsService {
     private final AttractionImageService images;
     private final RestTemplate http;
     private final String apiKey;
+    private final GeoapifyQuota quota;
 
     private final CityRefreshCoordinator<List<Attraction>> coordinator =
             new CityRefreshCoordinator<>(2);
 
-    @Autowired
     public AttractionsService(
             AttractionRepository attractions,
             AttractionCacheStatusRepository statuses,
             AttractionImageService images,
-            @Value("${geoapify.api.key}") String apiKey
-    ) {
-        this(attractions, statuses, images, apiKey, AttractionImageService.client());
-    }
-
-    AttractionsService(
-            AttractionRepository attractions,
-            AttractionCacheStatusRepository statuses,
-            AttractionImageService images,
-            String apiKey,
-            RestTemplate http
+            @Value("${geoapify.api.key}") String apiKey,
+            RestTemplate http,
+            GeoapifyQuota quota
     ) {
         this.attractions = attractions;
         this.statuses = statuses;
         this.images = images;
         this.apiKey = apiKey;
         this.http = http;
+        this.quota = quota;
     }
 
     // Share work for the same normalized city without blocking other cities.
@@ -141,6 +133,12 @@ public class AttractionsService {
             List<Attraction> existing,
             List<Attraction> fallback
     ) {
+        // Reserve the maximum cost before the first outbound request.
+        // A quota or Redis failure must not replace the last good selection.
+        if (!quota.reserveRefresh()) {
+            if (!fallback.isEmpty()) return fallback;
+            throw new GeoapifyQuota.Unavailable();
+        }
         try {
             String expectedCountry = AttractionIdentity.requestedCountry(city);
 
@@ -183,8 +181,6 @@ public class AttractionsService {
                     "leisure.park"
             };
 
-            int[] limits = {200, 100, 60};
-
             for (int i = 0; i < categories.length; i++) {
                 try {
                     JsonNode result = get(
@@ -192,7 +188,7 @@ public class AttractionsService {
                             Map.of(
                                     "categories", categories[i],
                                     "filter", "place:" + location.path("place_id").asText(),
-                                    "limit", String.valueOf(limits[i]),
+                                    "limit", String.valueOf(GeoapifyQuota.PLACE_LIMITS.get(i)),
                                     "lang", "en"
                             )
                     );

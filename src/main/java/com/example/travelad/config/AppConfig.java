@@ -33,6 +33,7 @@ public class AppConfig {
                 .setConnectionManager(connections)
                 .setDefaultRequestConfig(timeouts)
                 .disableAutomaticRetries()
+                .disableRedirectHandling()
                 .addExecInterceptorBefore(
                         ChainElement.PROTOCOL.name(), "google-places-quota", googlePlacesQuota
                 )

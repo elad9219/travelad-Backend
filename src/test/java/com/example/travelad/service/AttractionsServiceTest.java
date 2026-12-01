@@ -6,6 +6,7 @@ import com.example.travelad.repositories.AttractionCacheStatusRepository;
 import com.example.travelad.repositories.AttractionRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
@@ -23,8 +24,14 @@ class AttractionsServiceTest {
     private final AttractionCacheStatusRepository statuses = mock(AttractionCacheStatusRepository.class);
     private final AttractionImageService images = mock(AttractionImageService.class);
     private final RestTemplate http = new RestTemplate();
-    private final AttractionsService service = new AttractionsService(repository, statuses, images, "test-key", http);
+    private final GeoapifyQuota quota = mock(GeoapifyQuota.class);
+    private final AttractionsService service = new AttractionsService(repository, statuses, images, "test-key", http, quota);
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(http).build();
+
+    @BeforeEach
+    void allowRefresh() {
+        when(quota.reserveRefresh()).thenReturn(true);
+    }
 
     private Attraction cached(String name, int version, int order) {
         Attraction a = new Attraction();
@@ -78,6 +85,34 @@ class AttractionsServiceTest {
         when(repository.findByCityIgnoreCase("paris")).thenReturn(List.of(second, first));
 
         assertEquals(List.of(first, second), service.searchPlacesByCity("Paris"));
+        verifyNoInteractions(images);
+        verifyNoInteractions(quota);
+        server.verify();
+    }
+
+    @Test
+    void exhaustedBudgetKeepsStaleResultsWithoutRefreshing() {
+        Attraction old = cached("Tower", 3, 0);
+        when(repository.findByCityIgnoreCase("paris")).thenReturn(List.of(old));
+        when(quota.reserveRefresh()).thenReturn(false);
+
+        assertEquals(List.of(old), service.searchPlacesByCity("Paris"));
+        verify(quota).reserveRefresh();
+        verify(repository, never()).saveAll(anyList());
+        verify(statuses, never()).save(any());
+        verifyNoInteractions(images);
+        server.verify();
+    }
+
+    @Test
+    void exhaustedBudgetWithoutCacheIsUnavailable() {
+        when(quota.reserveRefresh()).thenReturn(false);
+
+        assertThrows(GeoapifyQuota.Unavailable.class,
+                () -> service.searchPlacesByCity("Paris"));
+        verify(quota).reserveRefresh();
+        verify(repository, never()).saveAll(anyList());
+        verify(statuses, never()).save(any());
         verifyNoInteractions(images);
         server.verify();
     }

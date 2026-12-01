@@ -39,6 +39,14 @@ public class PublicRequestLimits implements WebMvcConfigurer {
                         8, 2, 3, READ_METHODS, System::nanoTime))
                 .addPathPatterns("/api/geoapify/places");
 
+        registry.addInterceptor(new RequestGate(
+                        20, 1, 6, READ_METHODS, System::nanoTime))
+                .addPathPatterns("/flights", "/flights/advancedFlightSearch");
+
+        registry.addInterceptor(new RequestGate(
+                        24, 1, 6, READ_METHODS, System::nanoTime))
+                .addPathPatterns("/iata-codes");
+
         // History reads have an independent request budget.
         registry.addInterceptor(new RequestGate(
                         32, 1, 8, READ_METHODS, System::nanoTime))

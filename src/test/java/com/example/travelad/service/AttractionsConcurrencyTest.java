@@ -5,6 +5,7 @@ import com.example.travelad.beans.AttractionCacheStatus;
 import com.example.travelad.repositories.AttractionCacheStatusRepository;
 import com.example.travelad.repositories.AttractionRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
@@ -36,10 +37,17 @@ class AttractionsConcurrencyTest {
 
     private final RestTemplate http = mock(RestTemplate.class);
 
+    private final GeoapifyQuota quota = mock(GeoapifyQuota.class);
+
     private final AttractionsService service =
             new AttractionsService(
-                    repository, statuses, images, "test-key", http
+                    repository, statuses, images, "test-key", http, quota
             );
+
+    @BeforeEach
+    void allowRefresh() {
+        when(quota.reserveRefresh()).thenReturn(true);
+    }
 
     private static Attraction cached(String city) {
         Attraction attraction = new Attraction();
