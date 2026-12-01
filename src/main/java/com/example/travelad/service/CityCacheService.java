@@ -1,5 +1,7 @@
 package com.example.travelad.service;
 
+import com.example.travelad.utils.DestinationInput;
+
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
@@ -43,6 +45,14 @@ public class CityCacheService {
     }
 
     public static String normalizeCity(String city) {
+        if (!DestinationInput.isCity(city)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid city name");
+        }
+        return city.strip();
+    }
+
+    // Old history entries must remain removable even if they no longer pass city validation.
+    public static String normalizeHistoryEntry(String city) {
         if (city == null || city.length() > 120 ||
                 city.codePoints().anyMatch(Character::isISOControl)) {
             throw new ResponseStatusException(
@@ -100,7 +110,7 @@ public class CityCacheService {
 
     public String removeCity(String userId, String city) {
         String historyKey = key(userId);
-        String normalizedCity = normalizeCity(city);
+        String normalizedCity = normalizeHistoryEntry(city);
         Long removed = redisTemplate.opsForList().remove(
                 historyKey,
                 0,

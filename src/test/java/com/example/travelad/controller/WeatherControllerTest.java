@@ -179,7 +179,7 @@ class WeatherControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", " ", "Paris\nprobe"})
+    @ValueSource(strings = {"", " ", "Paris\nprobe", "*^#", "123", "91,0", "0,-181"})
     void invalidCitiesAreRejectedBeforeCallingTheProvider(String city)
             throws Exception {
 

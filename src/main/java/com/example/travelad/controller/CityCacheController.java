@@ -55,7 +55,7 @@ public class CityCacheController {
             @RequestParam("userId") String userId,
             @RequestParam("city") String city) {
         CityCacheService.validateUserId(userId);
-        String normalizedCity = CityCacheService.normalizeCity(city);
+        String normalizedCity = CityCacheService.normalizeHistoryEntry(city);
 
         try {
             return ResponseEntity.ok(cityCacheService.removeCity(userId, normalizedCity));

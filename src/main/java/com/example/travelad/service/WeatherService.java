@@ -1,6 +1,7 @@
 package com.example.travelad.service;
 
 import com.example.travelad.dto.WeatherDto;
+import com.example.travelad.utils.DestinationInput;
 import com.example.travelad.exceptions.ExternalApiException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -38,7 +39,10 @@ public class WeatherService {
     }
 
     public WeatherDto getWeatherByCity(String city) {
-        String normalized = CityCacheService.normalizeCity(city);
+        if (!DestinationInput.isWeatherLocation(city)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid weather location");
+        }
+        String normalized = city.strip();
 
         return protection.getOrLoad(
                 normalized,

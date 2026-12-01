@@ -53,7 +53,7 @@ class PlaceAndHistoryControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "   ", "Tokyo\nInjected"})
+    @ValueSource(strings = {"", "   ", "Tokyo\nInjected", "*^#", "123", "\u200B"})
     void invalidCityDoesNotCallTheProvider(String city) throws Exception {
         mvc.perform(get("/api/places/search").param("city", city))
                 .andExpect(status().isBadRequest());

@@ -1,5 +1,7 @@
 package com.example.travelad.service;
 
+import com.example.travelad.utils.DestinationInput;
+
 import com.example.travelad.beans.Attraction;
 import com.example.travelad.beans.AttractionCacheStatus;
 import com.example.travelad.repositories.AttractionCacheStatusRepository;
@@ -529,10 +531,7 @@ public class AttractionsService {
     }
 
     static String normalizeCity(String value) {
-        if (value == null
-                || value.trim().isEmpty()
-                || value.length() > 120
-                || value.codePoints().anyMatch(Character::isISOControl)) {
+        if (!DestinationInput.isCity(value)) {
             throw new IllegalArgumentException(
                     "Enter a city name of up to 120 characters"
             );
