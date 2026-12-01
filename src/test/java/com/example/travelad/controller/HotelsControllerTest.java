@@ -1,6 +1,7 @@
 package com.example.travelad.controller;
 
 import com.example.travelad.service.GooglePlacesService;
+import com.example.travelad.config.PublicRequestLimits;
 import com.example.travelad.service.HotelsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,6 +29,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(HotelsController.class)
 @Import(HotelsService.class)
 class HotelsControllerTest {
+
+    @MockitoBean
+    private PublicRequestLimits publicRequestLimits;
 
     @Autowired
     private MockMvc mvc;
@@ -105,6 +109,8 @@ class HotelsControllerTest {
                         start,
                         LocalDate.now().plusDays(9).toString(),
                         "1"),
+                Arguments.of("Paris", start, LocalDate.now().plusDays(41).toString(), "1"),
+                Arguments.of("Paris", LocalDate.now().plusDays(365).toString(), LocalDate.now().plusDays(366).toString(), "1"),
                 Arguments.of("Paris", start, end, "0"),
                 Arguments.of("Paris", start, end, "-1"),
                 Arguments.of("Paris", start, end, "10"),

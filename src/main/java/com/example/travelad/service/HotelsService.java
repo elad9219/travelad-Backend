@@ -59,6 +59,9 @@ public class HotelsService {
         }
 
         long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        if (checkOut.isAfter(today.plusDays(365)) || nights > 30) {
+            throw invalid("Hotel dates must be within 365 days and stays at most 30 nights");
+        }
 
         logger.info(
                 "Searching hotels for city: {} | Dates: {} to {} | Guests: {}",

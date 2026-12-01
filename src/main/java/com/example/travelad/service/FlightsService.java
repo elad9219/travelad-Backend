@@ -38,8 +38,13 @@ public class FlightsService {
         }
 
         LocalDate departure = date(departDate);
-        if (departure.isBefore(LocalDate.now())) {
+        LocalDate today = LocalDate.now();
+        LocalDate latest = today.plusDays(365);
+        if (departure.isBefore(today)) {
             throw invalid("Departure date must not be in the past");
+        }
+        if (departure.isAfter(latest)) {
+            throw invalid("Departure must be within the next 365 days");
         }
 
         String returning = "";
@@ -48,6 +53,9 @@ public class FlightsService {
 
             if (arrival.isBefore(departure)) {
                 throw invalid("Return date must not precede departure");
+            }
+            if (arrival.isAfter(latest)) {
+                throw invalid("Return must be within the next 365 days");
             }
 
             returning = arrival.toString();

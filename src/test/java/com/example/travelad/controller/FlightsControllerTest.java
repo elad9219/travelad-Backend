@@ -135,6 +135,8 @@ class FlightsControllerTest {
 
     static Stream<Arguments> invalidSearches() {
         return Stream.of(
+                Arguments.of(LocalDate.now().plusDays(366).toString(), "", "1"),
+                Arguments.of(future(), LocalDate.now().plusDays(366).toString(), "1"),
                 Arguments.of(future(), "", "0"),
                 Arguments.of(future(), "", "10"),
                 Arguments.of(future(), "", "2.5"),
