@@ -1,143 +1,251 @@
-# Travelad — Comprehensive Travel Planning Platform
+# Travelad — Backend
 
-Travelad is a full-stack travel planning application that brings together maps, weather, flights, hotels, and local attractions in one interactive dashboard. The project focuses on external API integration, resilient data handling, caching, and a responsive React/TypeScript user experience.
+[![Backend CI](https://github.com/elad9219/travelad-Backend/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/elad9219/travelad-Backend/actions/workflows/backend-ci.yml)
 
-## Quick Links
+A Java 21 and Spring Boot travel discovery API that combines destination information, current weather, attractions, illustrative flights, and hotel discovery into a unified travel planning experience.
 
-- **Live Demo:** [travelad.vercel.app](https://travelad.vercel.app/)
-- **System Architecture & Technical Demo:** [YouTube](https://www.youtube.com/watch?v=bHFkiX9EYZc)
-- **API Documentation (Swagger):** [traveladd.runmydocker-app.com/swagger-ui.html](https://traveladd.runmydocker-app.com/swagger-ui.html)
-- **Backend Repository:** [github.com/elad9219/travelad-backend](https://github.com/elad9219/travelad-backend)
-- **Frontend Repository:** [github.com/elad9219/travelad-frontend](https://github.com/elad9219/travelad-frontend)
+[Live Demo](https://travelad.vercel.app/) · [Frontend Repository](https://github.com/elad9219/travelad-Frontend) · [API Documentation](https://travelad.runmydocker-app.com/swagger-ui.html) · [Technical Video](https://www.youtube.com/watch?v=bHFkiX9EYZc) · [Portfolio](https://eladt-portfolio.vercel.app/)
 
-## Highlights
+> This repository contains the public portfolio demo of Travelad. It is not a live booking platform or the separate production application.
 
-- **Unified travel dashboard:** Combines flights, hotels, attractions, weather, maps, and place details in a single-page interface.
-- **Smart city search:** Supports worldwide city search with autocomplete based on IATA/city mappings.
-- **Multi-layer caching:** Uses Redis for fast volatile caching and PostgreSQL for persistent cached data.
-- **Resilient data flow:** Re-fetches external data when cached records are missing or incomplete and provides UI fallbacks when external services return partial data.
-- **Attractions aggregation:** Combines Geoapify place discovery with Wikipedia enrichment to return more useful destination content.
-- **Search history:** Tracks recently searched destinations for a smoother user experience.
-- **Error handling:** Centralized exception handling prevents noisy failures when third-party services time out or return invalid responses.
+## Features
 
-> **Public demo note:** The public demo uses a structured simulation layer for flight and hotel data, designed around real-world GDS-style response shapes. The project architecture is built so live providers can be integrated behind the same application flow.
-
-## Architecture & Technical Highlights
-
-### Backend
-
-- Java 11 and Spring Boot
-- REST API with controller/service/repository separation
-- Spring Data JPA and Hibernate
-- PostgreSQL persistent storage
-- Redis caching
-- External API integrations for places, maps, geocoding, weather, and media enrichment
-- Swagger / SpringFox API documentation
-- Dockerized deployment
-
-### Frontend
-
-- React with TypeScript
-- Axios for HTTP communication
-- Responsive CSS using Grid and Flexbox
-- Reusable components for flights, hotels, attractions, weather, maps, search, and place details
-
-### External Services
-
-- Google Places API
-- Google Maps
-- Geoapify API
-- WeatherAPI
-- Wikipedia API
+- Worldwide destination discovery using Google Places.
+- City-to-airport resolution using an expanded IATA index.
+- Simulated one-way and round-trip flight searches with configurable dates and passengers.
+- Hotel discovery using a local catalog and illustrative pricing.
+- Attraction discovery using Geoapify and OpenStreetMap data, enhanced with Wikimedia imagery.
+- Current weather integration with WeatherAPI.
+- Persistent destination and attraction caching in PostgreSQL.
+- Redis-backed recent search history and request quota management.
+- Input validation, bounded external requests, controlled retries, and graceful degradation.
 
 ## Screenshots
 
 ### Homepage
 
-<img width="1374" height="1185" alt="Travelad homepage" src="https://github.com/user-attachments/assets/38366063-ccb5-40d1-9d50-e3edcc0f572d" />
+![Travelad destination search](docs/images/homepage.png)
 
-### Flights Advanced Search
+### Destination dashboard
 
-<img width="1232" height="622" alt="Flights advanced search" src="https://github.com/user-attachments/assets/b6fdc2ae-4c09-4cf2-8acc-6fab6d9efc44" />
+![Travelad dashboard for Paris](docs/images/destination-dashboard.png)
 
-### Flight Details
+### Advanced flight search
 
-<img width="1229" height="620" alt="Flight details" src="https://github.com/user-attachments/assets/69086a19-9fba-4e45-946b-c336c80fbe22" />
+![Advanced flight search and simulated flight results](docs/images/flight-search.png)
 
-### Hotels Advanced Search and Details
+### Hotel discovery
 
-<img width="1218" height="618" alt="Hotels advanced search and details" src="https://github.com/user-attachments/assets/6f126897-c647-4324-96bc-2bc3b8b06461" />
+![Hotel catalog and advanced hotel search](docs/images/hotel-search.png)
 
-### Attraction Details
+### Attractions
 
-<img width="1217" height="604" alt="Attraction details" src="https://github.com/user-attachments/assets/5c0995f8-b320-48bc-b4cc-2aa916b2f51c" />
+![Paris attractions and landmark photography](docs/images/attractions.png)
 
-### Image, Map, Weather and Flights
+## Architecture
 
-<img width="2559" height="1270" alt="Travelad dashboard tiles" src="https://github.com/user-attachments/assets/9c82c82a-8f3c-4f86-8452-a7cd68b281a6" />
+```mermaid
+flowchart TD
+    UI[React frontend] --> API[Spring Boot REST API]
+    API --> DB[(PostgreSQL)]
+    API --> Redis[(Redis)]
+    API --> Providers[External travel data providers]
+    API --> Demo[Flight simulator and hotel catalog]
+```
 
-## Local Setup
+The backend follows a controller-service-repository architecture. External provider integrations and simulated travel services are separated from HTTP controllers and persistence.
 
-### Prerequisites
+### Technology
 
-- Java 11
-- Maven
-- Node.js 14+
-- PostgreSQL
-- Redis
-- Docker (optional)
+| Technology | Purpose |
+| --- | --- |
+| Java 21 | Application runtime |
+| Spring Boot 4.1.2 | Backend framework |
+| Spring MVC | REST API |
+| Spring Data JPA / Hibernate | Persistence |
+| PostgreSQL | Persistent application data and caches |
+| Redis | Search history and quota counters |
+| OpenAPI / springdoc | Interactive API documentation |
+| Maven | Dependency management and builds |
+| JUnit / Mockito | Automated testing |
+| Docker | Containerized deployment |
+| GitHub Actions | Continuous integration |
 
-### Backend
+### External services
+
+| Service | Usage |
+| --- | --- |
+| Google Places | Destination lookup |
+| Google Maps | Map presentation in the frontend |
+| Geoapify / OpenStreetMap | Attraction discovery |
+| Wikimedia | Destination and attraction imagery |
+| WeatherAPI | Current weather |
+
+## Local setup
+
+### Requirements
+
+- Java 21
+- Docker Desktop or Docker Engine with Compose
+- Valid API keys for the external providers
+
+Clone the backend:
 
 ```bash
-git clone https://github.com/elad9219/travelad-backend.git
-cd travelad-backend
-mvn clean install
-mvn spring-boot:run
+git clone https://github.com/elad9219/travelad-Backend.git
+cd travelad-Backend
 ```
 
-Before starting the backend, create your local `application.properties` from the provided example and supply your own database credentials and API keys. Do not commit real secrets.
-
-### Frontend
+Start the isolated development databases:
 
 ```bash
-git clone https://github.com/elad9219/travelad-frontend.git
-cd travelad-frontend
-npm install
-npm start
+docker compose -f compose.local.yml up -d --wait
 ```
 
-## Project Structure
+| Service | Local address |
+| --- | --- |
+| PostgreSQL | `127.0.0.1:15432` |
+| Redis | `127.0.0.1:26379` |
 
-### Backend
+Create the private application configuration:
+
+```bash
+cp src/main/resources/application.properties.example \
+   src/main/resources/application.properties
+```
+
+Configure the following environment variables in your terminal or IDE run configuration:
+
+| Variable | Purpose |
+| --- | --- |
+| `GOOGLE_PLACES_API_KEY` | Google Places API access |
+| `GEOAPIFY_API_KEY` | Attraction discovery |
+| `WEATHERAPI_API_KEY` | Current weather |
+
+The `local` Spring profile overrides the database connection settings with the local Docker services. Do not use the public demo's database credentials for local development.
+
+For a fresh local database, initialize the schema once:
+
+```bash
+./mvnw spring-boot:run \
+  -Dspring-boot.run.profiles=local \
+  -Dspring-boot.run.arguments=--spring.jpa.hibernate.ddl-auto=update
+```
+
+After initialization, stop the application and start it normally:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+The normal local profile validates the existing schema. The temporary schema-update option is intended only for a fresh local development database.
+
+Local API: `http://localhost:8080`
+
+Local Swagger UI: `http://localhost:8080/swagger-ui.html`
+
+Keep real credentials outside tracked files.
+
+## REST API
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/places/search` | Find destination information |
+| GET | `/api/places/photo` | Retrieve an available destination photo |
+| GET | `/flights` | Default simulated flight search |
+| GET | `/flights/advancedFlightSearch` | Advanced simulated flight search |
+| GET | `/hotels/by-city-name` | Hotel discovery |
+| GET | `/hotels/offers` | Hotel offer lookup |
+| GET | `/api/geoapify/places` | Discover attractions |
+| GET | `/weather` | Retrieve current weather |
+| GET | `/iata-codes` | Retrieve airport-code mappings |
+| GET | `/cache/cities` | Read recent search history |
+| POST | `/cache/cities` | Add a recent destination |
+| DELETE | `/cache/cities` | Remove a recent destination |
+| DELETE | `/cache/cities/clear` | Clear recent destinations |
+| GET | `/api/health` | Application readiness |
+| GET | `/v3/api-docs` | OpenAPI specification |
+
+Example requests:
+
+```bash
+curl http://localhost:8080/api/health
+
+curl 'http://localhost:8080/flights?city=Paris'
+
+curl 'http://localhost:8080/weather?city=London'
+```
+
+See [OpenAPI documentation](https://travelad.runmydocker-app.com/swagger-ui.html) for supported query parameters and response schemas.
+
+## Reliability and caching
+
+- PostgreSQL stores persistent destination and attraction data.
+- Redis supports browser-associated search history and shared request quota counters.
+- City photo resolution prioritizes the local frontend catalog before external fallbacks.
+- Attraction selection validates destination identity and deduplicates results.
+- Wikimedia image matching attempts to associate images with the correct attraction.
+- Weather results use short-lived caching and bounded provider requests.
+- Provider failures and unavailable images are handled without requiring every dashboard panel to succeed.
+- Readiness checks are separate from external provider requests.
+
+Data from external services remains subject to provider availability, licensing, retention rules, and quotas.
+
+## Tests
+
+```bash
+TRAVELAD_REDIS_TEST_PORT=26379 ./mvnw clean verify
+```
+
+The verified application release passed **375 automated backend tests**.
+
+GitHub Actions builds and verifies the project with Java 21 and an isolated Redis service. Live provider and deployment checks are performed separately.
+
+## Deployment
+
+The public backend is hosted on RunMyDocker:
 
 ```text
-src/main/java/com/example/travelad/
-├── advice/
-├── beans/
-├── config/
-├── controller/
-├── dto/
-├── exceptions/
-├── repositories/
-├── service/
-└── utils/
+https://travelad.runmydocker-app.com
 ```
 
-### Frontend
+Build the container for Linux AMD64:
 
-```text
-src/
-├── Components/
-├── modal/
-├── utils/
-├── App.tsx
-└── index.tsx
+```bash
+docker buildx build \
+  --platform linux/amd64 \
+  --load \
+  --tag travelad-backend:local .
 ```
 
-## Contact
+The Dockerfile builds the application using Maven and runs it on Java 21. Private configuration files are excluded from the Docker build context.
 
-- **Elad Tennenboim**
-- **GitHub:** [elad9219](https://github.com/elad9219)
-- **LinkedIn:** [linkedin.com/in/elad-tennenboim](https://www.linkedin.com/in/elad-tennenboim/)
-- **Email:** elad9219@gmail.com
+Hosted configuration is injected through `SPRING_APPLICATION_JSON`, including provider credentials, PostgreSQL and Redis connections, and the server port.
+
+The backend uses port `8080`. The public frontend runs on Vercel.
+
+The demo hosting service may suspend idle containers. The frontend performs readiness checks, and a separate portfolio workflow periodically wakes the backend and verifies selected service connections.
+
+## Demo limitations
+
+- Flight schedules, prices, and availability are simulated.
+- Hotel prices are illustrative and do not represent live booking offers.
+- Attraction coverage and image availability vary by destination.
+- Weather data reflects the upstream provider's latest available observation.
+- The public demo uses quota-limited external services.
+- No payment or booking functionality is provided.
+
+## Attribution
+
+City and attraction information is supplied by GeoNames, Google, Geoapify, OpenStreetMap, and WeatherAPI as applicable. Wikimedia photographs and local image catalogs retain their respective attribution and licensing information in the application.
+
+Airline names and logos are used for illustrative identification. This demo is not affiliated with or endorsed by the displayed airlines or hotels.
+
+## Author
+
+Elad Tennenboim
+
+- [GitHub](https://github.com/elad9219)
+- [Portfolio](https://eladt-portfolio.vercel.app/)
+- [LinkedIn](https://www.linkedin.com/in/elad-tennenboim/)
+- [Email](mailto:elad9219@gmail.com)
