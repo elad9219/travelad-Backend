@@ -48,6 +48,16 @@ class MigrationCompatibilityTest {
     }
 
     @Test
+    void applicationHealthIsReadableFromTheDemoOrigin() throws Exception {
+        mvc.perform(get("/api/health")
+                        .header("Origin", "https://travelad.vercel.app"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://travelad.vercel.app"))
+                .andExpect(content().json("{\"status\":\"UP\"}"));
+    }
+
+    @Test
     void readinessReturnsOpenApiMetadata() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
