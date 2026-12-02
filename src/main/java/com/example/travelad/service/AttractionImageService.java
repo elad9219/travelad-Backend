@@ -573,7 +573,8 @@ public class AttractionImageService {
 
         String mime = info.path("mime").asText();
 
-        if (!license.matches("CC BY(?:-SA)?(?: [0-9.]+)?|CC0(?: [0-9.]+)?|Public domain")
+        if (license.length() > 255 || source.length() > 2048 || image.length() > 2048
+                || !license.matches("CC BY(?:-SA)?(?: [0-9.]+)?|CC0(?: [0-9.]+)?|Public domain")
                 || !Set.of("image/jpeg", "image/png", "image/webp").contains(mime)
                 || info.path("width").asInt() < 320
                 || info.path("height").asInt() < 180

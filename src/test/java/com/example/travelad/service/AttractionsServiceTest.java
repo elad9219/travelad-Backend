@@ -320,6 +320,40 @@ class AttractionsServiceTest {
     }
 
     @Test
+    void longProviderFieldsCannotInvalidateTheWholeSelection() throws Exception {
+        var json = new ObjectMapper();
+        var item = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(feature("Tower", "tourism.sights.tower"));
+        var props = (com.fasterxml.jackson.databind.node.ObjectNode) item.path("properties");
+        String longText = "🌍".repeat(260);
+        props.put("formatted", longText);
+        props.put("website", "https://example.com/" + "a".repeat(260));
+        props.put("opening_hours", "x".repeat(256));
+        props.putObject("contact").put("phone", "1".repeat(256));
+        props.put("description", "a" + (char) 0 + "b");
+
+        when(images.enrich(anyList(), anyMap(), anyString())).thenAnswer(call -> {
+            List<Attraction> values = call.getArgument(0);
+            values.getFirst().setName(longText);
+            return new AttractionImageService.Result();
+        });
+
+        geocode();
+        places("tourism.sights,tourism.attraction", "200", item.toString());
+        places("entertainment.museum", "100", "");
+        places("leisure.park", "60", "");
+
+        Attraction a = service.searchPlacesByCity("Paris").getFirst();
+        assertEquals("🌍".repeat(254) + "…", a.getName());
+        assertEquals(a.getName(), a.getAddress());
+        assertEquals("", a.getWebsite());
+        assertEquals("", a.getPhone());
+        assertEquals("", a.getOpeningHours());
+        assertEquals("ab", a.getDescription());
+        verify(repository).saveAll(argThat(values -> values.iterator().next() == a));
+        server.verify();
+    }
+
+    @Test
     void categoryHierarchyDoesNotPromotePlaquesAsMajorSights() throws Exception {
         ObjectMapper json = new ObjectMapper();
 

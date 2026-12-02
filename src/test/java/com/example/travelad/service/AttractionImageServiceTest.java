@@ -65,6 +65,19 @@ class AttractionImageServiceTest {
     }
 
     @Test
+    void rejectsImageMetadataThatCannotFitTheDatabaseColumns() throws Exception {
+        var tooLong = info("CC BY-SA 4.0", "thumb.wikimedia.org");
+        tooLong.put("thumburl", "https://thumb.wikimedia.org/wikipedia/commons/" + "a".repeat(2048) + ".jpg");
+        Attraction a = place();
+        assertFalse(AttractionImageService.applyImage(a, tooLong));
+        assertNull(a.getImageUrl());
+        var longSource = info("CC BY-SA 4.0", "thumb.wikimedia.org");
+        longSource.put("descriptionurl", "https://commons.wikimedia.org/wiki/" + "a".repeat(2048));
+        assertFalse(AttractionImageService.applyImage(a, longSource));
+        assertNull(a.getImageUrl());
+    }
+
+    @Test
     void usesEntityIdentityWithoutRequiringTranslatedNameMatch() throws Exception {
         server.expect(requestTo(containsString("www.wikidata.org")))
                 .andExpect(queryParam("ids", "Q615183"))

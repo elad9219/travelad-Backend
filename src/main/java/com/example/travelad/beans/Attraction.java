@@ -44,7 +44,7 @@ public class Attraction {
     }
 
     public void setName(String name) {
-        this.name = name;
+        this.name = boundedText(name);
     }
 
     public String getCity() {
@@ -60,7 +60,7 @@ public class Attraction {
     }
 
     public void setCountry(String country) {
-        this.country = country;
+        this.country = boundedText(country);
     }
 
     public String getDescription() {
@@ -68,7 +68,7 @@ public class Attraction {
     }
 
     public void setDescription(String description) {
-        this.description = description;
+        this.description = cleanText(description);
     }
 
     public String getAddress() {
@@ -76,7 +76,7 @@ public class Attraction {
     }
 
     public void setAddress(String address) {
-        this.address = address;
+        this.address = boundedText(address);
     }
 
     public String getPhone() {
@@ -84,7 +84,7 @@ public class Attraction {
     }
 
     public void setPhone(String phone) {
-        this.phone = phone;
+        this.phone = completeField(phone);
     }
 
     public String getWebsite() {
@@ -92,7 +92,7 @@ public class Attraction {
     }
 
     public void setWebsite(String website) {
-        this.website = website;
+        this.website = completeField(website);
     }
 
     public String getOpeningHours() {
@@ -100,7 +100,7 @@ public class Attraction {
     }
 
     public void setOpeningHours(String openingHours) {
-        this.openingHours = openingHours;
+        this.openingHours = completeField(openingHours);
     }
 
     public String getImageUrl() {
@@ -140,7 +140,7 @@ public class Attraction {
     }
 
     public void setImageAttribution(String imageAttribution) {
-        this.imageAttribution = imageAttribution;
+        this.imageAttribution = cleanText(imageAttribution);
     }
 
     public String getImageLicense() {
@@ -165,5 +165,25 @@ public class Attraction {
 
     public void setSelectionVersion(Integer selectionVersion) {
         this.selectionVersion = selectionVersion;
+    }
+
+    // Keep provider text within the existing varchar(255) schema.
+    private static String cleanText(String value) {
+        return value == null ? null : value.replace(String.valueOf((char) 0), "");
+    }
+
+    private static String boundedText(String value) {
+        String text = cleanText(value);
+        if (text == null || text.codePointCount(0, text.length()) <= 255) {
+            return text;
+        }
+        return text.substring(0, text.offsetByCodePoints(0, 254)) + "…";
+    }
+
+    // Never truncate URLs, telephone numbers or opening-hour expressions.
+    private static String completeField(String value) {
+        if (value == null) return null;
+        return value.indexOf(0) >= 0 || value.codePointCount(0, value.length()) > 255
+                ? "" : value;
     }
 }
